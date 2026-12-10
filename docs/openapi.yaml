@@ -3,7 +3,10 @@ info:
   title: 极简 ERP 开放接口
   version: 1.0.0
   description: |
-    基于 Supabase PostgREST 自动生成的 REST 接口，覆盖产品分类、产品、客户、订单、订单明细。
+    基于 Supabase PostgREST 自动生成的 REST 接口，共包含 9 个端点路径：
+    - 5 张业务表（`/categories`、`/products`、`/customers`、`/orders`、`/order_items`）：均支持 `GET` / `POST` / `PATCH` / `DELETE`
+    - 1 个只读视图（`/v_order_summary`）：仅支持 `GET`
+    - 3 个编号建议 RPC（`/rpc/next_order_no`、`/rpc/next_customer_code`、`/rpc/next_product_sku`）：使用 `POST`
 
     所有请求需携带请求头：`apikey: <sb_publishable_...>`（Publishable key 不是 JWT，不要放进 `Authorization: Bearer`）。
 
@@ -351,7 +354,7 @@ paths:
     get:
       tags: [视图]
       summary: 订单汇总（含客户名、行数）
-      description: 只读视图，适合列表页，避免多层 join。
+      description: 只读视图，不支持 POST / PATCH / DELETE；适合列表页直接读取，避免多层 join。
       parameters:
         - $ref: '#/components/parameters/Select'
         - $ref: '#/components/parameters/Order'
@@ -368,12 +371,6 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/OrderSummary' }
-    post:
-      tags: [视图]
-      summary: 不支持写入
-      description: 视图只读，PostgREST 会返回 405 或 404。
-      responses:
-        '405': { description: Method Not Allowed }
 
   /rpc/next_order_no:
     post:

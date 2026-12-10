@@ -116,9 +116,23 @@ scripts/
 
 ---
 
-## API 对接最小示例
+## 开放接口概览
 
-完整文档见 [`docs/API.md`](docs/API.md)，导入 [`docs/openapi.yaml`](docs/openapi.yaml) 可直接生成 Postman / Apifox 集合：
+所有接口挂在 `https://<your-project-ref>.supabase.co/rest/v1` 下，共 **9 个路径**（完整端点明细、查询语法、字段说明与调用示例见 [`docs/API.md`](docs/API.md)，导入 [`docs/openapi.yaml`](docs/openapi.yaml) 可直接生成 Postman / Apifox 集合）：
+
+| 路径 | 类型 | 支持方法 | 说明 |
+|---|---|---|---|
+| `/categories` | 数据表 | `GET` / `POST` / `PATCH` / `DELETE` | 产品分类 CRUD |
+| `/products` | 数据表 | `GET` / `POST` / `PATCH` / `DELETE` | 产品 CRUD |
+| `/customers` | 数据表 | `GET` / `POST` / `PATCH` / `DELETE` | 客户 CRUD |
+| `/orders` | 数据表 | `GET` / `POST` / `PATCH` / `DELETE` | 订单头 CRUD |
+| `/order_items` | 数据表 | `GET` / `POST` / `PATCH` / `DELETE` | 订单明细 CRUD |
+| `/v_order_summary` | 只读视图 | `GET` | 订单汇总列表（不支持写入） |
+| `/rpc/next_order_no` | RPC 函数 | `POST` | 获取建议订单号 |
+| `/rpc/next_customer_code` | RPC 函数 | `POST` | 获取建议客户编码 |
+| `/rpc/next_product_sku` | RPC 函数 | `POST` | 按分类获取建议 SKU |
+
+最小调用示例：
 
 ```bash
 BASE=https://<your-project-ref>.supabase.co/rest/v1
