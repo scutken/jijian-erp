@@ -1,0 +1,621 @@
+openapi: 3.0.3
+info:
+  title: 极简 ERP 开放接口
+  version: 1.0.0
+  description: |
+    基于 Supabase PostgREST 自动生成的 REST 接口，覆盖产品分类、产品、客户、订单、订单明细。
+
+    所有请求需携带请求头：`apikey: <sb_publishable_...>`（Publishable key 不是 JWT，不要放进 `Authorization: Bearer`）。
+
+    过滤语法为查询参数 `字段=操作符.值`，例如 `status=eq.confirmed`、
+    `name=ilike.*科技*`、`total_amount=gte.10000`。
+    分页用 `limit` / `offset`，排序用 `order=字段.asc|desc`，
+    关联展开用 `select=外键表名(字段列表)`。
+
+    PATCH / DELETE 通过 `id=eq.<uuid>` 之类的查询参数定位记录，
+    因此本文件把所有方法放在同一路径下，不额外声明路径参数。
+servers:
+  - url: https://{projectRef}.supabase.co/rest/v1
+    description: Supabase PostgREST 端点
+    variables:
+      projectRef:
+        default: your-project-ref
+        description: 替换为你的 Supabase Project Ref
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: 产品分类
+  - name: 产品
+  - name: 客户
+  - name: 订单
+  - name: 订单明细
+  - name: 视图
+  - name: 编号
+
+paths:
+  /categories:
+    get:
+      tags: [产品分类]
+      summary: 查询分类列表
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/IdFilter'
+        - name: parent_id
+          in: query
+          schema: { type: string }
+          description: 例 `is.null` 查一级分类
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Category' }
+    post:
+      tags: [产品分类]
+      summary: 新建分类
+      parameters:
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '201': { description: Created }
+    patch:
+      tags: [产品分类]
+      summary: 更新分类
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '204': { description: No Content }
+    delete:
+      tags: [产品分类]
+      summary: 删除分类
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+      responses:
+        '204': { description: No Content }
+
+  /products:
+    get:
+      tags: [产品]
+      summary: 查询产品列表
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/IdFilter'
+        - name: sku
+          in: query
+          schema: { type: string }
+          description: 例 `eq.SKU-E-001`
+        - name: name
+          in: query
+          schema: { type: string }
+          description: 例 `ilike.*平板*`
+        - name: category_id
+          in: query
+          schema: { type: string }
+        - name: is_active
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+    post:
+      tags: [产品]
+      summary: 新建产品（可传数组批量）
+      parameters:
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/ProductInput'
+                - type: array
+                  items: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '201': { description: Created }
+    patch:
+      tags: [产品]
+      summary: 更新产品
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '204': { description: No Content }
+    delete:
+      tags: [产品]
+      summary: 删除产品
+      description: 被订单明细引用时会返回 409/422 外键冲突。
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+      responses:
+        '204': { description: No Content }
+
+  /customers:
+    get:
+      tags: [客户]
+      summary: 查询客户列表
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/IdFilter'
+        - name: code
+          in: query
+          schema: { type: string }
+        - name: name
+          in: query
+          schema: { type: string }
+        - name: level
+          in: query
+          schema: { type: string, enum: [A, B, C] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Customer' }
+    post:
+      tags: [客户]
+      summary: 新建客户
+      parameters:
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '201': { description: Created }
+    patch:
+      tags: [客户]
+      summary: 更新客户
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '204': { description: No Content }
+    delete:
+      tags: [客户]
+      summary: 删除客户
+      description: 客户名下存在订单时会被外键拦截。
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+      responses:
+        '204': { description: No Content }
+
+  /orders:
+    get:
+      tags: [订单]
+      summary: 查询订单列表
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/IdFilter'
+        - name: order_no
+          in: query
+          schema: { type: string }
+        - name: customer_id
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, confirmed, shipped, completed, cancelled]
+        - name: order_date
+          in: query
+          schema: { type: string, format: date }
+          description: 例 `gte.2026-11-01`
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+    post:
+      tags: [订单]
+      summary: 新建订单头
+      description: 先建订单头拿到 id，再向 /order_items 插明细，total_amount 由触发器回写。
+      parameters:
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderInput' }
+      responses:
+        '201': { description: Created }
+    patch:
+      tags: [订单]
+      summary: 更新订单（如改状态）
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderInput' }
+      responses:
+        '204': { description: No Content }
+    delete:
+      tags: [订单]
+      summary: 删除订单
+      description: 级联删除全部明细。
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+      responses:
+        '204': { description: No Content }
+
+  /order_items:
+    get:
+      tags: [订单明细]
+      summary: 查询订单明细
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/IdFilter'
+        - name: order_id
+          in: query
+          schema: { type: string }
+        - name: product_id
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/OrderItem' }
+    post:
+      tags: [订单明细]
+      summary: 批量新增明细
+      parameters:
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: '#/components/schemas/OrderItemInput' }
+      responses:
+        '201': { description: Created }
+    patch:
+      tags: [订单明细]
+      summary: 更新明细（改数量或单价，金额自动重算）
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+        - $ref: '#/components/parameters/ReturnRepresentation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderItemInput' }
+      responses:
+        '204': { description: No Content }
+    delete:
+      tags: [订单明细]
+      summary: 删除明细（订单总额自动重算）
+      parameters:
+        - $ref: '#/components/parameters/IdFilterRequired'
+      responses:
+        '204': { description: No Content }
+
+  /v_order_summary:
+    get:
+      tags: [视图]
+      summary: 订单汇总（含客户名、行数）
+      description: 只读视图，适合列表页，避免多层 join。
+      parameters:
+        - $ref: '#/components/parameters/Select'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/OrderSummary' }
+    post:
+      tags: [视图]
+      summary: 不支持写入
+      description: 视图只读，PostgREST 会返回 405 或 404。
+      responses:
+        '405': { description: Method Not Allowed }
+
+  /rpc/next_order_no:
+    post:
+      tags: [编号]
+      summary: 取建议订单号
+      description: |
+        返回形如 `SO-YYYYMMDD-NNN`，按当天已有订单的最大序号 +1。
+        只做查询，不占号；并发可能返回相同值，插入时靠唯一键兜底。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: 编号字符串
+          content:
+            application/json:
+              schema:
+                type: string
+                example: SO-20261127-001
+
+  /rpc/next_customer_code:
+    post:
+      tags: [编号]
+      summary: 取建议客户编码
+      description: 返回形如 `C-NNNN`，全表 `C-*` 最大号 +1。只做查询，不占号。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: 编码字符串
+          content:
+            application/json:
+              schema:
+                type: string
+                example: C-1009
+
+  /rpc/next_product_sku:
+    post:
+      tags: [编号]
+      summary: 取建议产品 SKU
+      description: |
+        返回形如 `SKU-<分类代号>-NNN`，按该分类下已有 SKU 的最大序号 +1。
+        `p_category_id` 传 null 时前缀退回 `X`。只做查询，不占号。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_category_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+      responses:
+        '200':
+          description: SKU 字符串
+          content:
+            application/json:
+              schema:
+                type: string
+                example: SKU-E-004
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: apikey
+
+  parameters:
+    Select:
+      name: select
+      in: query
+      schema: { type: string }
+      description: 选择字段，支持关联展开，如 `*,customers(name)`
+    Order:
+      name: order
+      in: query
+      schema: { type: string }
+      description: 排序，如 `order_date.desc,total_amount.desc`
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, default: 100 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, default: 0 }
+    IdFilter:
+      name: id
+      in: query
+      schema: { type: string }
+      description: 主键过滤，如 `eq.<uuid>`
+    IdFilterRequired:
+      name: id
+      in: query
+      required: true
+      schema: { type: string }
+      description: 必填，只允许匹配一条，如 `eq.<uuid>`
+    ReturnRepresentation:
+      name: Prefer
+      in: header
+      schema: { type: string, enum: ['return=representation', 'return=minimal'] }
+      description: 传 `return=representation` 让写操作回显数据
+
+  schemas:
+    Category:
+      type: object
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        name: { type: string }
+        parent_id: { type: string, format: uuid, nullable: true }
+        sort_no: { type: integer }
+        code:
+          type: string
+          nullable: true
+          description: 分类代号，决定 SKU 前缀（E/O/R/P/S），见 next_product_sku
+        created_at: { type: string, format: date-time, readOnly: true }
+      required: [name]
+    CategoryInput:
+      type: object
+      properties:
+        name: { type: string }
+        parent_id: { type: string, format: uuid, nullable: true }
+        sort_no: { type: integer }
+        code: { type: string, nullable: true }
+
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        sku: { type: string }
+        name: { type: string }
+        category_id: { type: string, format: uuid, nullable: true }
+        unit: { type: string }
+        price: { type: number, format: double }
+        cost: { type: number, format: double }
+        stock: { type: number, format: double }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time, readOnly: true }
+      required: [sku, name]
+    ProductInput:
+      type: object
+      properties:
+        sku: { type: string }
+        name: { type: string }
+        category_id: { type: string, format: uuid, nullable: true }
+        unit: { type: string }
+        price: { type: number, minimum: 0 }
+        cost: { type: number, minimum: 0 }
+        stock: { type: number }
+        is_active: { type: boolean }
+
+    Customer:
+      type: object
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        code: { type: string }
+        name: { type: string }
+        contact: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        level: { type: string, enum: [A, B, C] }
+        created_at: { type: string, format: date-time, readOnly: true }
+      required: [code, name]
+    CustomerInput:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        contact: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        level: { type: string, enum: [A, B, C] }
+
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        order_no: { type: string }
+        customer_id: { type: string, format: uuid }
+        order_date: { type: string, format: date }
+        status:
+          type: string
+          enum: [draft, confirmed, shipped, completed, cancelled]
+        total_amount: { type: number, readOnly: true, description: 由明细汇总，写入无效 }
+        remark: { type: string, nullable: true }
+        created_at: { type: string, format: date-time, readOnly: true }
+      required: [order_no, customer_id]
+    OrderInput:
+      type: object
+      properties:
+        order_no: { type: string }
+        customer_id: { type: string, format: uuid }
+        order_date: { type: string, format: date }
+        status:
+          type: string
+          enum: [draft, confirmed, shipped, completed, cancelled]
+        remark: { type: string, nullable: true }
+
+    OrderItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid, readOnly: true }
+        order_id: { type: string, format: uuid }
+        product_id: { type: string, format: uuid }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unit_price: { type: number, minimum: 0 }
+        amount: { type: number, readOnly: true, description: quantity * unit_price 生成列 }
+      required: [order_id, product_id, quantity, unit_price]
+    OrderItemInput:
+      type: object
+      properties:
+        order_id: { type: string, format: uuid }
+        product_id: { type: string, format: uuid }
+        quantity: { type: number, exclusiveMinimum: 0 }
+        unit_price: { type: number, minimum: 0 }
+
+    OrderSummary:
+      type: object
+      readOnly: true
+      properties:
+        id: { type: string, format: uuid }
+        order_no: { type: string }
+        order_date: { type: string, format: date }
+        status: { type: string }
+        total_amount: { type: number }
+        remark: { type: string, nullable: true }
+        customer_id: { type: string, format: uuid }
+        customer_code: { type: string }
+        customer_name: { type: string }
+        item_count: { type: integer }
+        total_qty: { type: number }
