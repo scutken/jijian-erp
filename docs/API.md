@@ -1,6 +1,6 @@
 # 极简 ERP 开放接口文档
 
-版本 v1 · 2026-12-10
+版本 v1 · 2026-12-11
 
 面向集成方。所有接口由 Supabase（PostgREST）自动生成，协议为标准 HTTPS + JSON，无需 SDK。
 
@@ -281,6 +281,7 @@ Prefer: return=representation
 | `sort_no` | integer | 否 | 排序号，默认 0 |
 | `code` | text | 否 | 分类代号，用于 SKU 前缀（E/O/R/P/S），见 3.3 |
 | `created_at` | timestamptz | 否 | 创建时间，默认 now() |
+| `updated_at` | timestamptz | 否 | **只读**，最后修改时间，更新时由触发器自动刷新 |
 
 ### 5.2 products 产品
 
@@ -298,6 +299,7 @@ Prefer: return=representation
 | `stock` | numeric(12,2) | 否 | 当前库存，默认 0 |
 | `is_active` | boolean | 否 | 是否启用，默认 true |
 | `created_at` | timestamptz | 否 | 创建时间 |
+| `updated_at` | timestamptz | 否 | **只读**，最后修改时间，更新时由触发器自动刷新 |
 
 ### 5.3 customers 客户
 
@@ -314,6 +316,7 @@ Prefer: return=representation
 | `address` | text | 否 | 地址 |
 | `level` | text | 否 | 等级，`A` / `B` / `C`，默认 `C` |
 | `created_at` | timestamptz | 否 | 创建时间 |
+| `updated_at` | timestamptz | 否 | **只读**，最后修改时间，更新时由触发器自动刷新 |
 
 ### 5.4 orders 订单
 
@@ -329,6 +332,7 @@ Prefer: return=representation
 | `total_amount` | numeric(14,2) | 否 | **只读**，由明细自动汇总，手填会被覆盖 |
 | `remark` | text | 否 | 备注 |
 | `created_at` | timestamptz | 否 | 创建时间 |
+| `updated_at` | timestamptz | 否 | **只读**，最后修改时间，订单或明细变动时自动刷新 |
 
 ### 5.5 order_items 订单明细
 
@@ -342,6 +346,7 @@ Prefer: return=representation
 | `quantity` | numeric(12,2) | 是 | 数量，>0 |
 | `unit_price` | numeric(12,2) | 是 | 成交单价，≥0 |
 | `amount` | numeric(14,2) | — | **只读生成列**，`quantity * unit_price` |
+| `updated_at` | timestamptz | 否 | **只读**，最后修改时间，更新时由触发器自动刷新 |
 
 约束：同一订单内同一产品只允许一行（唯一键 `order_id + product_id`）。要拆行先合并数量。
 
@@ -362,6 +367,7 @@ Prefer: return=representation
 | `customer_id` / `customer_code` / `customer_name` | uuid / text / text | 客户信息 |
 | `item_count` | bigint | 明细行数 |
 | `total_qty` | numeric | 数量和 |
+| `updated_at` | timestamptz | 订单最后修改时间 |
 
 ---
 
@@ -477,7 +483,7 @@ $$;
 
 ## 7. 注意事项
 
-1. `orders.total_amount` 与 `order_items.amount` 是派生字段，写入时忽略即可，传了也会被覆盖。
+1. `orders.total_amount`、`order_items.amount` 与各表的 `updated_at` 均为服务端自动维护的派生/只读字段，写入时忽略即可，传了也会被覆盖。
 2. 删除订单会级联删除明细；删除客户/产品会被外键拦截，必须先处理关联数据。
 3. 金额统一 `numeric`，请求里用数字或字符串都可以，不要用浮点精度依赖。
 4. `uuid` 字段必须是小写标准格式，PostgREST 不会自动纠正。

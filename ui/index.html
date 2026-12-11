@@ -595,7 +595,7 @@
   .dt-hero .dt-total .dec { font-size: 16px; color: var(--muted); }
   .dt-hero .dt-sub { font-size: 11.5px; color: var(--muted); margin-top: 5px; }
   .dt-meta {
-    margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px 18px;
   }
   .dt-meta > div { min-width: 0; }
@@ -904,6 +904,21 @@ function clockText() {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+function fmtTime(v, withSec) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return String(v);
+  const p = (x) => String(x).padStart(2, '0');
+  const base = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return withSec ? `${base}:${p(d.getSeconds())}` : base;
+}
+
+function timeCell(v) {
+  const short = fmtTime(v, false);
+  if (!short) return '<span class="dim">—</span>';
+  return `<span title="${esc(fmtTime(v, true))}">${esc(short)}</span>`;
+}
+
 const store = {
   get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* 隐私模式忽略 */ } },
@@ -985,6 +1000,7 @@ const MODEL = {
       { t: '代号', get: (r) => r.code || '—', cls: 'mono' },
       { t: '上级分类', get: (r) => r.parent && r.parent.name ? r.parent.name : '—', cls: 'sub' },
       { t: '排序', get: (r) => (r.sort_no == null ? '—' : r.sort_no), cls: 'num sub' },
+      { t: '最后修改', get: (r) => timeCell(r.updated_at), html: true, cls: 'mono sub p-low' },
     ],
     fields: [
       { k: 'name', t: '分类名', type: 'text', group: '基础信息', required: true },
@@ -1009,6 +1025,7 @@ const MODEL = {
       { t: '成本', get: (r) => moneyCell(r.cost), html: true, cls: 'money p-low' },
       { t: '库存', get: (r) => (r.stock == null ? '—' : nfmt(r.stock)), cls: 'num' },
       { t: '状态', get: (r) => r.is_active === false ? pill('off-state', '停用') : pill('on-state', '启用'), html: true, cls: 'sub' },
+      { t: '最后修改', get: (r) => timeCell(r.updated_at), html: true, cls: 'mono sub p-low' },
     ],
     fields: [
       { k: 'sku', t: 'SKU', type: 'text', group: '基础信息', required: true, auto: true, hint: '可手动改，改过就不再跟随分类' },
@@ -1035,6 +1052,7 @@ const MODEL = {
       { t: '联系人', get: (r) => r.contact || '—', cls: 'sub' },
       { t: '电话', get: (r) => r.phone || '—', cls: 'mono p-mid' },
       { t: '地址', get: (r) => r.address || '—', cls: 'sub p-low ell' },
+      { t: '最后修改', get: (r) => timeCell(r.updated_at), html: true, cls: 'mono sub p-low' },
     ],
     fields: [
       { k: 'code', t: '客户编码', type: 'text', group: '基础信息', required: true, auto: true },
@@ -1062,6 +1080,7 @@ const MODEL = {
       { t: '状态', get: (r) => pill(r.status, STATUS[r.status] || r.status), html: true },
       { t: '总额', get: (r) => moneyCell(r.total_amount), html: true, cls: 'money' },
       { t: '备注', get: (r) => r.remark || '—', cls: 'sub p-low ell' },
+      { t: '最后修改', get: (r) => timeCell(r.updated_at), html: true, cls: 'mono sub p-low' },
     ],
     fields: [
       { k: 'order_no', t: '订单号', type: 'text', group: '订单信息', required: true, auto: true },
@@ -1088,6 +1107,7 @@ const MODEL = {
       { t: '数量', get: (r) => (r.quantity == null ? '—' : nfmt(r.quantity)), cls: 'num' },
       { t: '单价', get: (r) => moneyCell(r.unit_price), html: true, cls: 'money p-low' },
       { t: '金额', get: (r) => moneyCell(r.amount), html: true, cls: 'money' },
+      { t: '最后修改', get: (r) => timeCell(r.updated_at), html: true, cls: 'mono sub p-low' },
     ],
     fields: [
       { k: 'order_id', t: '所属订单', type: 'ref', group: '归属', ref: 'orders', refLabel: (r) => r.order_no + (r.customers && r.customers.name ? ' · ' + r.customers.name : ''), required: true },
@@ -2118,8 +2138,9 @@ async function openDetail(row, opt) {
       </div>`,
       `<dl class="dt-meta">
         <div><dt>客户</dt><dd>${esc(o.customers && o.customers.name ? o.customers.name : '—')}<span class="sub"> ${esc(o.customers && o.customers.code ? o.customers.code : '')}</span></dd></div>
-        <div><dt>下单日期</dt><dd>${esc(o.order_date || '—')}</dd></div>
         <div><dt>联系人</dt><dd>${esc((o.customers && (o.customers.contact || o.customers.phone)) || '—')}</dd></div>
+        <div><dt>下单日期</dt><dd class="mono">${esc(o.order_date || '—')}</dd></div>
+        <div><dt>最后修改</dt><dd class="mono">${esc(fmtTime(o.updated_at, true) || '—')}</dd></div>
         <div style="grid-column:1/-1"><dt>备注</dt><dd>${esc(o.remark || '—')}</dd></div>
       </dl>`,
     ];

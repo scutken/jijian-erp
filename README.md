@@ -25,6 +25,8 @@ categories ──< products ──< order_items >── orders >── customers
 | `order_items` | 订单明细 | `amount` 为数据库生成列；同订单同产品只允许一行 |
 | `v_order_summary` | 订单汇总视图 | 订单头 + 客户信息 + 明细行数与数量和，已设 `security_invoker` |
 
+> 5 张业务表均包含 `updated_at`（最后修改时间），由数据库 `BEFORE UPDATE` 触发器自动刷新（明细变动重算总额时同步刷新订单 `updated_at`）；`sql/01_schema.sql` 幂等可重复执行，老库重跑即可平滑补齐该字段与触发器。
+
 ---
 
 ## 快速自建（二次构建指南）

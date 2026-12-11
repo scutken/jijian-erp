@@ -499,6 +499,7 @@ components:
           nullable: true
           description: 分类代号，决定 SKU 前缀（E/O/R/P/S），见 next_product_sku
         created_at: { type: string, format: date-time, readOnly: true }
+        updated_at: { type: string, format: date-time, readOnly: true, description: 最后修改时间，由触发器自动维护 }
       required: [name]
     CategoryInput:
       type: object
@@ -521,6 +522,7 @@ components:
         stock: { type: number, format: double }
         is_active: { type: boolean }
         created_at: { type: string, format: date-time, readOnly: true }
+        updated_at: { type: string, format: date-time, readOnly: true, description: 最后修改时间，由触发器自动维护 }
       required: [sku, name]
     ProductInput:
       type: object
@@ -546,6 +548,7 @@ components:
         address: { type: string, nullable: true }
         level: { type: string, enum: [A, B, C] }
         created_at: { type: string, format: date-time, readOnly: true }
+        updated_at: { type: string, format: date-time, readOnly: true, description: 最后修改时间，由触发器自动维护 }
       required: [code, name]
     CustomerInput:
       type: object
@@ -571,6 +574,7 @@ components:
         total_amount: { type: number, readOnly: true, description: 由明细汇总，写入无效 }
         remark: { type: string, nullable: true }
         created_at: { type: string, format: date-time, readOnly: true }
+        updated_at: { type: string, format: date-time, readOnly: true, description: 最后修改时间，订单或明细变动时自动刷新 }
       required: [order_no, customer_id]
     OrderInput:
       type: object
@@ -592,6 +596,7 @@ components:
         quantity: { type: number, exclusiveMinimum: 0 }
         unit_price: { type: number, minimum: 0 }
         amount: { type: number, readOnly: true, description: quantity * unit_price 生成列 }
+        updated_at: { type: string, format: date-time, readOnly: true, description: 最后修改时间，由触发器自动维护 }
       required: [order_id, product_id, quantity, unit_price]
     OrderItemInput:
       type: object
@@ -616,3 +621,4 @@ components:
         customer_name: { type: string }
         item_count: { type: integer }
         total_qty: { type: number }
+        updated_at: { type: string, format: date-time, readOnly: true, description: 订单最后修改时间 }
